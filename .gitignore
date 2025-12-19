@@ -1,0 +1,15 @@
+# Basura de Windows / Git Bash
+bash.exe.stackdump
+nul
+
+# Python
+__pycache__/
+venv/
+*.pyc
+
+
+
+
+
+
+

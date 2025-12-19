@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Hemogramas - BCC3600</title>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+
+        .status {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            font-size: 14px;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        .hemogram-display {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .history-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .stats-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            color: #667eea;
+            font-size: 20px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .sample-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .sample-info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .info-item {
+            font-size: 14px;
+        }
+
+        .info-label {
+            color: #666;
+            font-weight: 600;
+        }
+
+        .parameters-grid {
+            display: grid;
+            gap: 12px;
+        }
+
+        .parameter-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            transition: all 0.3s;
+        }
+
+        .parameter-card:hover {
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .parameter-card.abnormal {
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+
+        .parameter-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .parameter-name {
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .parameter-flag {
+            background: #ef4444;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .parameter-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .parameter-card.abnormal .parameter-value {
+            color: #ef4444;
+        }
+
+        .parameter-details {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #666;
+        }
+
+        .history-item {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .history-item:hover {
+            background: #f9fafb;
+        }
+
+        .history-item.active {
+            background: #ede9fe;
+            border-left: 3px solid #667eea;
+        }
+
+        .history-id {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .history-time {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .history-badge {
+            display: inline-block;
+            background: #fef2f2;
+            color: #ef4444;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(102, 126, 234, 0.3);
+            border-radius: 50%;
+            border-top-color: #667eea;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .categories {
+            margin-top: 20px;
+        }
+
+        .category {
+            margin-bottom: 25px;
+        }
+
+        .category-title {
+            color: #667eea;
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            padding-bottom: 5px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔬 Sistema de Gestión de Hemogramas - BCC3600</h1>
+            <div class="status">
+                <div class="status-item">
+                    <div class="status-dot"></div>
+                    <span>Servidor Activo</span>
+                </div>
+                <div class="status-item">
+                    📡 Puerto: 5000
+                </div>
+                <div class="status-item">
+                    🌐 Interfaz: 8080
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="hemogram-display">
+                <h2>Hemograma Actual</h2>
+                <div id="hemogramContent">
+                    <div class="no-data">
+                        <div class="loading"></div>
+                        <p style="margin-top: 20px;">Esperando datos del analizador...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <div class="stats-panel">
+                    <h2>Estadísticas</h2>
+                    <div class="stat-card">
+                        <div class="stat-value" id="totalCount">0</div>
+                        <div class="stat-label">Total Hemogramas</div>
+                    </div>
+                    <div class="stat-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                        <div class="stat-value" id="abnormalCount">0</div>
+                        <div class="stat-label">Valores Anormales</div>
+                    </div>
+                </div>
+
+                <div class="history-panel">
+                    <h2>Historial</h2>
+                    <div id="historyList">
+                        <div class="no-data">Sin datos</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let hemogramsHistory = [];
+        let currentHemogram = null;
+
+        socket.on('connect', () => {
+            console.log('Conectado al servidor');
+            socket.emit('request_history');
+        });
+
+        socket.on('new_hemogram', (hemogram) => {
+            console.log('Nuevo hemograma recibido:', hemogram);
+            hemogramsHistory.unshift(hemogram);
+            if (hemogramsHistory.length > 50) hemogramsHistory.pop();
+            
+            currentHemogram = hemogram;
+            displayHemogram(hemogram);
+            updateHistory();
+            updateStats();
+        });
+
+        socket.on('hemograms_history', (history) => {
+            hemogramsHistory = history;
+            if (history.length > 0) {
+                currentHemogram = history[0];
+                displayHemogram(history[0]);
+            }
+            updateHistory();
+            updateStats();
+        });
+
+        function displayHemogram(hemogram) {
+            const content = document.getElementById('hemogramContent');
+            
+            const sampleInfo = `
+                <div class="sample-info">
+                    <div class="sample-info-grid">
+                        <div class="info-item">
+                            <span class="info-label">ID Muestra:</span> ${hemogram.sample_id || 'N/A'}
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Tipo:</span> ${hemogram.sample_type || 'N/A'}
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Fecha:</span> ${new Date(hemogram.timestamp).toLocaleString('es-ES')}
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Anormales:</span> ${hemogram.abnormal_count || 0}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const categories = {
+                'Leucocitos': ['WBC', 'NEUT#', 'LYM#', 'MXD#', 'NEUT%', 'LYM%', 'MXD%'],
+                'Eritrocitos': ['RBC', 'HGB', 'HCT', 'MCV', 'MCH', 'MCHC', 'RDW_CV', 'RDW_SD'],
+                'Plaquetas': ['PLT', 'MPV', 'PDW', 'PCT', 'P_LCR', 'P_LCC']
+            };
+
+            let categoriesHTML = '<div class="categories">';
+            
+            for (const [categoryName, codes] of Object.entries(categories)) {
+                const categoryParams = codes.map(code => {
+                    const param = hemogram.parameters[code];
+                    if (!param) return '';
+                    
+                    const abnormalClass = param.is_abnormal ? 'abnormal' : '';
+                    const flagBadge = param.flags ? `<span class="parameter-flag">${param.flags}</span>` : '';
+                    
+                    return `
+                        <div class="parameter-card ${abnormalClass}">
+                            <div class="parameter-header">
+                                <div class="parameter-name">${param.name}</div>
+                                ${flagBadge}
+                            </div>
+                            <div class="parameter-value">${param.value} <small style="font-size: 14px;">${param.units}</small></div>
+                            <div class="parameter-details">
+                                <span>Código: ${code}</span>
+                                <span>Rango: ${param.ref_range}</span>
+                            </div>
+                        </div>
+                    `;
+                }).filter(html => html).join('');
+
+                if (categoryParams) {
+                    categoriesHTML += `
+                        <div class="category">
+                            <div class="category-title">${categoryName}</div>
+                            <div class="parameters-grid">
+                                ${categoryParams}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            
+            categoriesHTML += '</div>';
+            content.innerHTML = sampleInfo + categoriesHTML;
+        }
+
+        function updateHistory() {
+            const historyList = document.getElementById('historyList');
+            
+            if (hemogramsHistory.length === 0) {
+                historyList.innerHTML = '<div class="no-data">Sin datos</div>';
+                return;
+            }
+
+            historyList.innerHTML = hemogramsHistory.map((h, index) => {
+                const activeClass = currentHemogram && h.sample_id === currentHemogram.sample_id ? 'active' : '';
+                const abnormalBadge = h.abnormal_count > 0 ? 
+                    `<span class="history-badge">⚠️ ${h.abnormal_count} anormales</span>` : '';
+                
+                return `
+                    <div class="history-item ${activeClass}" onclick="loadHemogram(${index})">
+                        <div class="history-id">${h.sample_id || 'N/A'}</div>
+                        <div class="history-time">${new Date(h.timestamp).toLocaleString('es-ES')}</div>
+                        ${abnormalBadge}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function loadHemogram(index) {
+            currentHemogram = hemogramsHistory[index];
+            displayHemogram(currentHemogram);
+            updateHistory();
+        }
+
+        function updateStats() {
+            document.getElementById('totalCount').textContent = hemogramsHistory.length;
+            
+            const totalAbnormal = hemogramsHistory.reduce((sum, h) => sum + (h.abnormal_count || 0), 0);
+            document.getElementById('abnormalCount').textContent = totalAbnormal;
+        }
+
+        // Cargar datos iniciales
+        fetch('/api/hemograms')
+            .then(r => r.json())
+            .then(data => {
+                hemogramsHistory = data;
+                if (data.length > 0) {
+                    currentHemogram = data[0];
+                    displayHemogram(data[0]);
+                }
+                updateHistory();
+                updateStats();
+            });
+    </script>
+</body>
+</html>

@@ -15,7 +15,7 @@ socketio = SocketIO(app, cors_allowed_origins="*")
 
 # Servidor de hematología SERIAL
 # CONFIGURACIÓN: Cambia el puerto COM según tu sistema
-hematology_server = SerialHematologyServer(port='COM8', baudrate=9600)
+hematology_server = SerialHematologyServer(port='COM8', baudrate=115200)
 hemograms_history = []
 
 
